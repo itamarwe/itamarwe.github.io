@@ -1,6 +1,6 @@
 import { OrthographicCamera, Vector3 } from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { add, scale, toWorld, project, imageRay, width, height } from './geometry.mjs';
+import { add, scale, toWorld, project, imageRay, width, height, truth } from './geometry.mjs';
 
 const cyan = '#3fc1ff', gold = '#ffd166', purple = '#b48cff', muted = '#8b95a5';
 const label = i => String.fromCharCode(65 + i);
@@ -22,11 +22,12 @@ function text(svg, [x, y], value, color) {
   element(svg, 'text', {x:x+5, y:y-5, fill:color}, value);
 }
 
-export function makeView(world, photo, redraw, ambiguity) {
+export function makeView(world, photo, redraw, mode) {
+  const ambiguity = mode === 'ambiguity', focal = mode === 'focal';
   const eye = new OrthographicCamera(-8, 8, 6, -6, 0.1, 100);
   eye.position.set(13, 6, 7);
   const orbit = new OrbitControls(eye, world);
-  orbit.target.set(0, ambiguity ? -1.9 : 1.7, -2.5);
+  orbit.target.set(0, ambiguity ? -1.9 : 1.7, focal ? 0 : -2.5);
   orbit.enablePan = false;
   orbit.enableZoom = false;
   orbit.update();
@@ -69,7 +70,13 @@ export function makeView(world, photo, redraw, ambiguity) {
     const principal = plane([k.cx,k.cy]);
     segment(center,toWorld([0,0,depth+2],pose),purple,true);
     dot(world,screen(principal),purple);
-    if (!ambiguity && !intrinsic) {
+    if (focal) {
+      for (let i = 0; i < 4; i++) segment(points[i], points[(i+1)%4], '#a38951');
+      const reference = screen(truth);
+      dot(world, reference, purple, true);
+      element(world, 'text', {x:reference[0],y:reference[1]-10,fill:purple,'text-anchor':'middle'}, 'Reference');
+    }
+    if (!focal && !ambiguity && !intrinsic) {
       for (const [origin, local] of [[[0,0,0],false],[center,true]]) {
         ['x','y','z'].forEach((name,i) => {
           const d = [0,0,0]; d[i] = local ? 0.85 : 1.4;

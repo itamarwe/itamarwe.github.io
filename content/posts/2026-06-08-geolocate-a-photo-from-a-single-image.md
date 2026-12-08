@@ -97,9 +97,25 @@ A click on the *wrong* corner is a different problem. Squaring a long residual c
 
 ## What if the photo has no calibration?
 
-So far the lens was known. For an arbitrary photo, EXIF might give me a focal length in millimetres. Converting that to pixels takes the effective sensor size and the crop or resize applied to the picture. Without that information I may have to estimate focal length too.
+Suppose I recognize the four corners of a facade and know its width. Did I take the photo from across the street with a wide lens, or from farther away with a longer one? Both cameras can put the corners on exactly the same four pixels.
 
-Look back at $f_x X_c/Z_c$. If all the corners have nearly the same depth, stepping back and increasing the focal length can produce almost the same picture. A nearer corner breaks that agreement sooner. **PnPf** fits pose and an unknown focal length jointly, typically assuming square pixels and a known principal point. Four matches can give candidate solutions under those assumptions. A joint nonlinear fit can also refine principal point or distortion when the observations support it. Each extra freedom needs evidence, such as wider image coverage, more views, or a prior calibration. [Bujňák, Kukelová and Pajdla on pose with unknown focal length](https://cmp.felk.cvut.cz/~kukelova/minimal/p4pf.php)
+Take the simplest case first. I'm looking squarely at a wall of width $L$, at distance $D$ along the optical axis. Its image spans $w=fL/D$ pixels. Knowing $w$ and $L$ tells me **the ratio $f/D$**. In the figure below, the wall is 4 m wide. A 270 px lens at 6 m gives a width of 180 px. So does a 405 px lens at 9 m. Even perfect clicks on every brick couldn't distinguish those two shots.
+
+<iframe class="viz-frame pnp-lab pnp-fit" src="/pnp/lab.html?view=focal" title="Explore camera distance and unknown focal length with a wall and foreground landmarks" loading="lazy"></iframe>
+
+*Move **Distance to wall**. That slider adjusts focal length along with distance to keep the wall the same size. Change **Focal length** on its own to break the match. Then reset, select **Wall + foreground**, and watch point E. Click **Fit pose + focal length** to let the camera move and the lens change together.*
+
+E sits 1 m to the right of the reference optical axis and 3 m in front of the wall. In the original shot it's 3 m from the camera in depth, so it lands $270\times1/3=90$ px to the right of the principal point. Step back 3 m and zoom to 405 px. E now lands only $405\times1/6=67.5$ px to the right. **The wall still lines up, but E misses by 22.5 px.** The foreground supplies a second depth scale. A tilted facade can supply depth variation too. The exact ambiguity here comes from looking straight at a single plane.
+
+### How the solver finds the lens
+
+With known calibration, each click gives PnP a ray. With unknown $f$, even the angle of that ray is open. A click 90 px from the image center makes an angle $\arctan(90/f)$ with the optical axis. A longer lens brings the ray closer to that axis. All the rays must change together because they share one lens.
+
+**PnPf** adds focal length to the six pose parameters. Here I assume square pixels ($f_x=f_y=f$), zero skew, a known principal point, and corrected or negligible lens distortion. In a general configuration, a minimal **P4Pf** solver uses four 3D-to-2D matches. One way to see what it solves is to put each landmark somewhere along its focal-length-dependent ray and require the six pairwise distances between the four landmarks to match their known world distances. This can yield multiple candidates. Positive focal length and positive depths eliminate impossible ones, and additional landmarks let me test the survivors. [Bujňák, Kukelová and Pajdla, CVPR 2008](https://cmp.felk.cvut.cz/~kukelova/minimal/p4pf.php)
+
+The figure uses local refinement from the displayed camera. Each step adjusts position, rotation, and $\log f$, keeping $f$ positive while reducing the sum of squared pixel residuals. With just the front-facing wall there is a whole family of zero-error fits. Once the foreground is visible, fitting from the 9 m, 405 px starting point recovers the original 6 m and 270 px in this noise-free scene.
+
+For my rooftop photo, EXIF can help if I know what part of the sensor the delivered image covers. For an image $W$ pixels wide spanning $S$ mm of sensor, a focal length of $F$ mm corresponds to $f=FW/S$ pixels. Cropping changes $S$, and resizing changes $W$. If either is unknown, I can use a plausible focal-length range as a prior and check it against landmarks at different depths. Estimating the principal point or distortion as well would need further evidence, such as another view or a prior calibration.
 
 ## A tool built on Tel Aviv's open GIS data
 

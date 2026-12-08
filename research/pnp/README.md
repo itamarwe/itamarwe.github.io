@@ -1,6 +1,6 @@
 # Single-image camera geometry
 
-The article's four interactive figures share the pinhole projection in
+The article's five interactive figures share the pinhole projection in
 `public/pnp/geometry.mjs`. They use synthetic metric landmarks in a
 right/down/forward frame. The world view uses the existing local Three.js
 camera and orbit controls. It draws line segments and labels in SVG so the
@@ -12,6 +12,13 @@ until the third point again lies on its measured ray. The derivation is next
 to `ambiguityPose`. The pose-fitting figure uses a finite-difference Jacobian
 and damped least squares. It compares two deterministic landmark layouts
 under identical click offsets. The center error shown is one realization.
+
+The unknown-focal-length figure starts with two exact fits to a front-facing
+wall. Its distance slider moves the camera along the optical axis and scales
+focal length to preserve the wall projection. The second slider adjusts focal
+length independently. Two optional foreground points break the ambiguity.
+The fit button refines all six pose coordinates and log focal length using the
+same damped least-squares routine as the calibrated figure.
 
 From the repository root, with Node and a Python venv:
 

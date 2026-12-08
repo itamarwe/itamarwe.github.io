@@ -10,6 +10,13 @@ export const landmarks = [
 ];
 export const clustered = landmarks.map(([x, y, z]) => [x * 0.22, truth[1] + (y - truth[1]) * 0.22, 5 + (z - 5) * 0.18]);
 
+// Four corners of a front-facing wall, then two off-axis foreground markers.
+export const wallZ = 4;
+export const focalScene = [
+  [-2, -3, wallZ], [2, -3, wallZ], [2, -1, wallZ], [-2, -1, wallZ],
+  [1, -2, 1], [-0.7, -2.75, 1.5],
+];
+
 export const add = (a, b) => a.map((v, i) => v + b[i]);
 export const sub = (a, b) => a.map((v, i) => v - b[i]);
 export const scale = (a, s) => a.map(v => v * s);
@@ -74,10 +81,10 @@ export function observations(points, noise) {
     return add(project(p, truth), [noise*Math.cos(dir), noise*Math.sin(dir)]);
   });
 }
-export function residuals(points, observed, pose) {
+export function residuals(points, observed, pose, k = calibration) {
   const result = [];
   for (const [i, point] of points.entries()) {
-    const pixel = project(point, pose);
+    const pixel = project(point, pose, k);
     if (!pixel) return null;
     result.push(...sub(observed[i], pixel));
   }
@@ -103,15 +110,30 @@ function solve(matrix, rhs) {
   return rows.map(row => row.at(-1));
 }
 export function refine(points, observed, start) {
-  let pose = [...start], damping = 0.001;
+  return leastSquares(start, pose => residuals(points, observed, pose));
+}
+
+export function refineFocal(points, observed, pose, focalLength) {
+  // log(f) keeps the focal length positive at every finite trial step.
+  const initial = [...pose, Math.log(focalLength)];
+  const fit = leastSquares(initial, state => {
+    const f = Math.exp(state[6]);
+    if (!Number.isFinite(f) || f <= 0) return null;
+    return residuals(points, observed, state.slice(0, 6), {...calibration, f});
+  });
+  return {pose: fit.slice(0, 6), f: Math.exp(fit[6])};
+}
+
+function leastSquares(start, evaluate) {
+  let state = [...start], damping = 0.001;
   for (let iter = 0; iter < 100; iter++) {
-    const r = residuals(points, observed, pose);
+    const r = evaluate(state);
     if (!r || rms(r) < 1e-9) break;
     const step = 1e-6;
-    const cols = pose.map((_, i) => {
-      const perturbed = [...pose];
+    const cols = state.map((_, i) => {
+      const perturbed = [...state];
       perturbed[i] += step;
-      const next = residuals(points, observed, perturbed);
+      const next = evaluate(perturbed);
       return next && scale(sub(next, r), 1/step);
     });
     if (cols.some(col => !col)) break;
@@ -119,9 +141,9 @@ export function refine(points, observed, start) {
     normal.forEach((row, i) => { row[i] += damping * Math.max(1, row[i]); });
     const delta = solve(normal, cols.map(col => -dot(col, r)));
     if (!delta) break;
-    const trial = add(pose, delta);
-    if (rms(residuals(points, observed, trial)) < rms(r)) {
-      pose = trial;
+    const trial = add(state, delta);
+    if (rms(evaluate(trial)) < rms(r)) {
+      state = trial;
       damping = Math.max(1e-10, damping/3);
       if (Math.hypot(...delta) < 1e-9) break;
     } else {
@@ -129,5 +151,5 @@ export function refine(points, observed, start) {
       if (damping > 1e12) break;
     }
   }
-  return pose;
+  return state;
 }
