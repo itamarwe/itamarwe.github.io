@@ -1,0 +1,43 @@
+:root { color-scheme: dark; font: 14px/1.4 system-ui, sans-serif; color: #ededed; background: #000; }
+* { box-sizing: border-box; }
+body { margin: 0; }
+main { padding: 10px 4px; max-width: 1000px; margin: auto; }
+.views { display: grid; grid-template-columns: 1.3fr 1fr; gap: 14px; align-items: center; }
+figure { margin: 0; min-width: 0; }
+figcaption { font-weight: 600; margin: 0 0 3px; }
+figcaption span, #legend, summary { font-weight: 400; color: #a8b1bf; }
+svg { display: block; width: 100%; }
+#world { height: clamp(180px, 29vw, 285px); cursor: grab; touch-action: none; }
+#world:active { cursor: grabbing; }
+#photo { border: 1px solid #424954; background: #090c0e; }
+svg text { font: 13px system-ui, sans-serif; paint-order: stroke; stroke: #000; stroke-width: 3px; stroke-linejoin: round; }
+#legend { font-size: 13px; margin: 7px 0 12px; }
+#legend b { font-weight: 600; }
+#options, footer { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+#options:empty { display: none; }
+#options { margin-bottom: 10px; }
+#sliders { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px 16px; }
+label.slider { display: grid; grid-template-columns: 1fr auto; align-items: center; }
+label span.value, #reading, pre { font-variant-numeric: tabular-nums; }
+label span.value { color: #a8b1bf; font-size: 12px; }
+input[type=range] { grid-column: 1 / -1; width: 100%; margin: 0; height: 24px; accent-color: #3fc1ff; }
+input[type=checkbox] { accent-color: #3fc1ff; }
+button, select { font: inherit; color: inherit; background: #17191c; border: 1px solid #535c67; border-radius: 4px; padding: 4px 8px; cursor: pointer; }
+:focus-visible { outline: 2px solid #ffd166; outline-offset: 2px; }
+footer { border-top: 1px solid #333; margin-top: 8px; padding-top: 8px; justify-content: space-between; flex-wrap: nowrap; }
+#reading { margin: 0; font-size: 13px; }
+summary { cursor: pointer; font-size: 12px; padding: 4px 0; }
+pre { overflow: auto; margin: 4px 0; font-size: 12px; }
+#notice { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+@media(max-width: 520px) {
+  .views { grid-template-columns: 1fr; gap: 4px; }
+  .views figure { display:grid; grid-template-columns: 76px 1fr; align-items:center; }
+  #photo { max-width:230px; justify-self:center; }
+  figcaption { font-size: 12px; }
+  figcaption span { display: block; font-size: 11px; }
+  #world { height: 150px; }
+  #sliders { grid-template-columns: repeat(2, 1fr); }
+  #options { gap: 6px 10px; }
+}
+
+#photo text { font-size: 17px; }
