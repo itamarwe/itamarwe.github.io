@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pinhole camera geometry</title>
+  <link rel="stylesheet" href="lab.css">
+  <script type="importmap">{"imports":{"three":"./vendor/three.module.js","three/addons/":"./vendor/addons/"}}</script>
+</head>
+<body>
+  <main>
+    <div class="views">
+      <figure>
+        <figcaption>World <span>· drag to orbit</span></figcaption>
+        <svg id="world" tabindex="0" role="img" aria-label="World geometry. Use the arrow keys to orbit."></svg>
+      </figure>
+      <figure>
+        <figcaption>Camera image <span>· 400 × 300 px</span></figcaption>
+        <svg id="photo" viewBox="0 0 400 300" role="img" aria-label="Projected image coordinates"></svg>
+      </figure>
+    </div>
+    <p id="legend"></p>
+    <div id="options"></div>
+    <div id="sliders"></div>
+    <footer><p id="reading"></p><button id="reset" type="button">Reset</button></footer>
+    <details id="coordinates"><summary>Point coordinates</summary><pre id="values"></pre></details>
+    <span id="notice" role="status"></span>
+    <noscript>Enable JavaScript to adjust the camera. The article explains the geometry below each figure.</noscript>
+  </main>
+  <script type="module" src="lab.mjs"></script>
+</body>
+</html>
