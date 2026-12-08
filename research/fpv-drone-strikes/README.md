@@ -40,7 +40,7 @@ From this directory, use a Python virtual environment with Matplotlib installed.
 python sim/figures.py --charts-only
 ```
 
-The command reads the [pinned catalog revision](https://github.com/itamarwe/fpv-drone-strikes-lebanon-dataset/blob/20b7f30e44648dcd703628eadb4ce733e0a3465b/data/catalog.json)
+The command reads the [pinned catalog revision](https://github.com/itamarwe/fpv-drone-strikes-lebanon-dataset/blob/9dc19eb3f55fd2057b1617e1fc85b0839ac93dee/data/catalog.json)
 used in the post. To try a different snapshot, pass `--catalog /path/to/catalog.json`.
 The target chart groups the target phrases from the descriptions. The timeline
 counts videos by catalog date, collecting all the clips on a given date into

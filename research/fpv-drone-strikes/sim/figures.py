@@ -17,7 +17,7 @@ from matplotlib.patches import FancyBboxPatch, FancyArrowPatch
 from matplotlib.ticker import MaxNLocator
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-CATALOG_REVISION = "20b7f30e44648dcd703628eadb4ce733e0a3465b"
+CATALOG_REVISION = "9dc19eb3f55fd2057b1617e1fc85b0839ac93dee"
 CATALOG_URL = (
     "https://raw.githubusercontent.com/itamarwe/fpv-drone-strikes-lebanon-dataset/"
     f"{CATALOG_REVISION}/data/catalog.json"

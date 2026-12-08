@@ -16,9 +16,9 @@ It's public on purpose. **I want anyone who is trying to understand how the enem
 
 ## What's in the dataset
 
-When I first published this post, the dataset had 95 videos. The November 1, 2026
-snapshot used here contains **159 videos** dated **March 25 to June 17, 2026**.
-[Catalog snapshot](https://github.com/itamarwe/fpv-drone-strikes-lebanon-dataset/blob/20b7f30e44648dcd703628eadb4ce733e0a3465b/data/catalog.json)
+When I first published this post, the dataset had 95 videos. The December 8, 2026
+snapshot used here contains **158 videos** dated **March 25 to June 17, 2026**.
+[Catalog snapshot](https://github.com/itamarwe/fpv-drone-strikes-lebanon-dataset/blob/9dc19eb3f55fd2057b1617e1fc85b0839ac93dee/data/catalog.json)
 
 The repo itself is deliberately lightweight — a catalog with stable links —
 while the MP4s and thumbnails live in S3. Each entry is just enough to be useful:
@@ -48,10 +48,10 @@ of engineering vehicles such as bulldozers and excavators, and 14 in the group
 that includes Iron Dome launchers, surveillance cameras and counter-drone
 systems.
 
-I plotted the same videos by their catalog dates. May accounts for **102 of the
-159 clips**. The curve reflects the footage I was able to collect and catalog.
+I plotted the same videos by their catalog dates. May accounts for **101 of the
+158 clips**. The curve reflects the footage I was able to collect and catalog.
 
-![Cumulative catalog videos by date, reaching 159 on June 17, 2026.](/img/fpv-drone-strikes/timeline.png)
+![Cumulative catalog videos by date, reaching 158 on June 17, 2026.](/img/fpv-drone-strikes/timeline.png)
 
 ## Example — extracting FPV attack paths
 
