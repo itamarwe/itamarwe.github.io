@@ -1,6 +1,7 @@
 """Generate the catalog charts and schematic figures for the FPV-drone-strikes post."""
 
 import argparse
+import csv
 from collections import Counter
 from datetime import date, timedelta
 import json
@@ -17,7 +18,7 @@ from matplotlib.patches import FancyBboxPatch, FancyArrowPatch
 from matplotlib.ticker import MaxNLocator
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-CATALOG_REVISION = "20b7f30e44648dcd703628eadb4ce733e0a3465b"
+CATALOG_REVISION = "9dc19eb3f55fd2057b1617e1fc85b0839ac93dee"
 CATALOG_URL = (
     "https://raw.githubusercontent.com/itamarwe/fpv-drone-strikes-lebanon-dataset/"
     f"{CATALOG_REVISION}/data/catalog.json"
@@ -131,6 +132,97 @@ def fig_timeline(rows):
     print("timeline.png", len(rows), "videos,", first, "through", last)
 
 
+def load_illumination(rows, path):
+    """Require a reviewed row for every video in the pinned catalog."""
+    with path.open(encoding="utf-8", newline="") as stream:
+        labels = list(csv.DictReader(stream, delimiter="\t"))
+    by_id = {label["id"]: label for label in labels}
+    catalog_dates = {row["id"]: row["date"] for row in rows}
+    if len(by_id) != len(labels) or by_id.keys() != catalog_dates.keys():
+        raise ValueError("Lighting review IDs must match the catalog exactly")
+    for label in labels:
+        if label["date"] != catalog_dates[label["id"]]:
+            raise ValueError(f"Review date differs from catalog for {label['id']}")
+        if label["day_night"] not in {"day", "night", "mixed", "unclear"}:
+            raise ValueError(f"Invalid lighting label for {label['id']}")
+        if label["night_vision"] not in {"yes", "no", "unclear"}:
+            raise ValueError(f"Invalid night-vision label for {label['id']}")
+        if not label["review_times_seconds"] or not label["notes"]:
+            raise ValueError(f"Missing review evidence for {label['id']}")
+    return labels
+
+
+def fig_night_vision_timeline(labels):
+    days = [date.fromisoformat(label["date"]) for label in labels]
+    first = min(days)
+    first_monday = first - timedelta(days=first.weekday())
+    week_count = (max(days) - first_monday).days // 7 + 1
+    weeks = [first_monday + timedelta(weeks=index) for index in range(week_count)]
+    groups = {mode: [0] * week_count for mode in ("no", "yes", "unclear")}
+    for label in labels:
+        week = (date.fromisoformat(label["date"]) - first_monday).days // 7
+        groups[label["night_vision"]][week] += 1
+    totals = [sum(group[index] for group in groups.values()) for index in range(week_count)]
+
+    fig, ax = plt.subplots(figsize=(8, 4.4))
+    bottom = [0] * week_count
+    for mode, title, color in [("no", "Conventional", CYAN),
+                                ("yes", "NV / thermal", GREEN),
+                                ("unclear", "Unclear", MUTED)]:
+        values = groups[mode]
+        if not any(values):
+            continue
+        ax.bar(weeks, values, width=5.8, align="edge", bottom=bottom,
+               color=color, label=f"{title} ({sum(values)})")
+        bottom = [base + value for base, value in zip(bottom, values)]
+    for week, total in zip(weeks, totals):
+        if total:
+            ax.text(week + timedelta(days=3), total + 0.5, str(total),
+                    ha="center", va="bottom", fontsize=10, color=TXT)
+    ax.xaxis.set_major_locator(mdates.WeekdayLocator(byweekday=mdates.MO, interval=2))
+    ax.xaxis.set_major_formatter(mdates.DateFormatter("%b %d"))
+    ax.yaxis.set_major_locator(MaxNLocator(integer=True))
+    ax.set_xlim(first_monday - timedelta(days=1), weeks[-1] + timedelta(days=7))
+    ax.set_ylim(0, max(totals) * 1.22)
+    ax.set_ylabel("Videos per week", fontsize=13)
+    ax.set_xlabel("Catalog date · weeks beginning Monday, 2026", fontsize=11)
+    ax.set_title("Night vision / thermal over time", fontsize=15, loc="left", pad=42)
+    ax.legend(loc="lower left", bbox_to_anchor=(0, 1.01), ncol=3,
+              frameon=False, fontsize=10, borderaxespad=0)
+    for spine in ("top", "right"):
+        ax.spines[spine].set_visible(False)
+    fig.tight_layout()
+    fig.savefig(os.path.join(OUT, "night_vision_timeline.png"), dpi=150, facecolor=BG)
+    plt.close(fig)
+    print("night_vision_timeline.png", {key: sum(value) for key, value in groups.items()})
+
+
+def fig_day_night(labels):
+    counts = Counter(label["day_night"] for label in labels)
+    categories = [key for key in ("day", "night", "mixed", "unclear")
+                  if key in {"day", "night"} or counts[key]]
+    values = [counts[key] for key in categories]
+    colors = {"day": GOLD, "night": PURPLE, "mixed": GREEN, "unclear": MUTED}
+    fig, ax = plt.subplots(figsize=(8, 3.6))
+    ax.barh(range(len(categories)), values, color=[colors[key] for key in categories], height=0.5)
+    ax.set_yticks(range(len(categories)), [key.capitalize() for key in categories], fontsize=14, color=TXT)
+    ax.invert_yaxis()
+    for position, value in enumerate(values):
+        ax.text(value + len(labels) * 0.015, position,
+                f"{value}  ·  {value / len(labels):.1%}", va="center", fontsize=13, color=TXT)
+    ax.set_xlim(0, max(values) + len(labels) * 0.24)
+    ax.xaxis.set_major_locator(MaxNLocator(integer=True))
+    ax.set_xlabel("Cataloged videos", fontsize=13)
+    ax.set_title(f"Day and night footage  ·  {len(labels)} videos", fontsize=15, loc="left", pad=18)
+    for spine in ("top", "right"):
+        ax.spines[spine].set_visible(False)
+    ax.tick_params(length=0)
+    fig.tight_layout()
+    fig.savefig(os.path.join(OUT, "day_night.png"), dpi=150, facecolor=BG)
+    plt.close(fig)
+    print("day_night.png", dict(counts))
+
+
 def fig_pipeline():
     fig, ax = plt.subplots(figsize=(10, 3.4))
     ax.set_xlim(0, 10); ax.set_ylim(0, 3); ax.axis("off")
@@ -202,6 +294,9 @@ if __name__ == "__main__":
     rows = load_catalog(args.catalog)
     fig_target_mix(rows)
     fig_timeline(rows)
+    labels = load_illumination(rows, Path(HERE).parent / "illumination_review.tsv")
+    fig_night_vision_timeline(labels)
+    fig_day_night(labels)
     if not args.charts_only:
         fig_pipeline()
         fig_social()
