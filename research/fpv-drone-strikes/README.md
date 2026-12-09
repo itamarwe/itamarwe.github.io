@@ -14,6 +14,7 @@ The dataset and its canonical catalog live in a separate repo:
 2026-06-21_manifest_snapshot.tsv   Historical input for the original charts.
 clips/                             (gitignored, large) the source strike MP4.
 sim/
+  review_illumination.py  Extract flight-frame evidence and review contact sheets.
   figures.py     Dataset-overview figures: target_mix.png (target descriptions
                  from the catalog), timeline.png (catalog dates), pipeline.png (qualitative
                  schematic, no numeric axes), and the 1200x630 social.png card
@@ -46,6 +47,35 @@ The target chart groups the target phrases from the descriptions. The timeline
 counts videos by catalog date, collecting all the clips on a given date into
 one step. Both charts count catalog entries, including clips that cover multiple
 targets or strikes.
+
+## Lighting and imaging-mode review
+
+`illumination_review.tsv` records one observation per catalog video, with the
+reviewed frame timestamps, a day/night label, a night-vision label, and notes.
+The night-vision label includes thermal-style imagery. These are visual
+assessments of the footage. Camera models and sensor
+specifications are unavailable. Colored sky, visible vegetation and daylight
+shadows support a day label. Monochrome footage with uncertain lighting stays
+unclear until reviewed. Edited smoke transitions and title cards are excluded
+from the evidence used for a label.
+
+The time chart counts videos in Monday–Sunday bins using catalog dates. The
+bar chart counts each video once by the lighting visible in the reviewed
+footage. A mixed label covers reviewed clips containing both day and night
+footage. Every label must match the pinned catalog before charts can render.
+
+To reproduce the evidence images, install FFmpeg and run from this directory
+inside the Matplotlib virtual environment.
+
+```bash
+python sim/review_illumination.py --out /tmp/fpv-lighting-review \
+  --video-cache /tmp/fpv-review-videos --labels illumination_review.tsv
+```
+
+The video cache downloads each needed clip once, which limits public media
+requests. Contact sheets and downloaded media stay in the chosen temporary
+directories. To begin a new review from published flight annotations, omit
+`--labels`. Re-running the command reuses frames and cached clips.
 
 ## Reproduce the reconstruction and post assets
 

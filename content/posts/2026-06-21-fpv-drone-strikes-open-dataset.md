@@ -53,6 +53,22 @@ I plotted the same videos by their catalog dates. May accounts for **101 of the
 
 ![Cumulative catalog videos by date, reaching 158 on June 17, 2026.](/img/fpv-drone-strikes/timeline.png)
 
+## Day, night, and the camera feed
+
+I also went through the flight frames to label the lighting and imaging mode.
+**154 of the 158 videos show daylight footage.** Four monochrome clips need
+closer review to establish whether they were filmed at night, so I kept them
+under **unclear**.
+
+![Day/night breakdown of 158 catalog videos, with 154 showing daylight and four whose time of day is unclear.](/img/fpv-drone-strikes/day_night.png)
+
+Three of those four clips show thermal-style imagery. I plotted the camera-feed
+labels by week to see where that footage appears in the collection. The remaining
+monochrome clip has an unclear imaging mode. These labels come from the visible
+footage, and I kept the reviewed timestamps alongside the figure code.
+
+![Weekly catalog video counts by imaging mode, showing three thermal-style clips in the week beginning June 1 and one unclear clip in the week beginning May 18.](/img/fpv-drone-strikes/night_vision_timeline.png)
+
 ## Example — extracting FPV attack paths
 
 To show the kind of analysis this dataset can serve, here's one example end to end.
