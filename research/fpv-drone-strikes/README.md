@@ -53,7 +53,8 @@ targets or strikes.
 `illumination_review.tsv` records one observation per catalog video, with the
 reviewed frame timestamps, a day/night label, a night-vision label, and notes.
 The night-vision label includes thermal-style imagery. These are visual
-assessments of the footage. Camera models and sensor
+assessments of the footage. The dataset author confirmed the four night clips
+on December 9, 2026, as recorded in their review notes. Camera models and sensor
 specifications are unavailable. Colored sky, visible vegetation and daylight
 shadows support a day label. Monochrome footage with uncertain lighting stays
 unclear until reviewed. Edited smoke transitions and title cards are excluded
@@ -75,7 +76,14 @@ python sim/review_illumination.py --out /tmp/fpv-lighting-review \
 The video cache downloads each needed clip once, which limits public media
 requests. Contact sheets and downloaded media stay in the chosen temporary
 directories. To begin a new review from published flight annotations, omit
-`--labels`. Re-running the command reuses frames and cached clips.
+`--labels`. The sampler includes the first and last flight intervals plus every
+`new_flight_start` marker, so later sorties are included in the review.
+Re-running the command reuses frames and cached clips. Frame extraction validates
+each JPEG and publishes it atomically, so interrupted runs can be retried.
+
+```bash
+python -m unittest discover -s sim -p test_review_illumination.py
+```
 
 ## Reproduce the reconstruction and post assets
 

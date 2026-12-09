@@ -12,6 +12,7 @@ import json
 from pathlib import Path
 import shutil
 import subprocess
+import tempfile
 from urllib.request import urlopen
 
 from PIL import Image, ImageDraw, ImageFont
@@ -23,29 +24,45 @@ from figures import load_catalog
 def sample_times(video):
     segments = sorted(video['segments'], key=lambda item: item['time'])
     flights = []
+    new_flights = []
     for index, segment in enumerate(segments[:-1]):
-        if segment['type'] != 'flight_start' or segment.get('enabled') is False:
+        if segment['type'] not in {'flight_start', 'new_flight_start'} or segment.get('enabled') is False:
             continue
         start, end = segment['time'], segments[index + 1]['time']
         if end > start + 0.3:
-            flights.append(round(start + min(2, (end - start) / 2), 3))
+            timestamp = round(start + min(2, (end - start) / 2), 3)
+            flights.append(timestamp)
+            if segment['type'] == 'new_flight_start':
+                new_flights.append(timestamp)
     if not flights:
         raise ValueError(f"No bounded flight segment for {video['slug']}")
-    return list(dict.fromkeys([flights[0], flights[-1]]))
+    return sorted(set([flights[0], *new_flights, flights[-1]]))
 
 
 def extract_frame(video, timestamp, target, source):
     if target.exists():
-        return
+        try:
+            with Image.open(target) as frame:
+                frame.load()
+            return
+        except OSError:
+            target.unlink()
+    with tempfile.NamedTemporaryFile(dir=target.parent, suffix='.jpg', delete=False) as stream:
+        temporary = Path(stream.name)
     command = [
         'ffmpeg', '-hide_banner', '-loglevel', 'error', '-threads', '1',
         '-rw_timeout', '15000000', '-ss', str(timestamp), '-i', str(source),
-        '-frames:v', '1', '-vf', 'scale=320:-1', '-threads', '1', '-y', str(target),
+        '-frames:v', '1', '-vf', 'scale=320:-1', '-threads', '1', '-y', str(temporary),
     ]
-    result = subprocess.run(command, capture_output=True, text=True, timeout=60)
-    if result.returncode:
-        target.unlink(missing_ok=True)
-        raise RuntimeError(f"{video['slug']} at {timestamp}s: {result.stderr[-400:]}")
+    try:
+        result = subprocess.run(command, capture_output=True, text=True, timeout=60)
+        if result.returncode:
+            raise RuntimeError(f"{video['slug']} at {timestamp}s: {result.stderr[-400:]}")
+        with Image.open(temporary) as frame:
+            frame.load()
+        temporary.replace(target)
+    finally:
+        temporary.unlink(missing_ok=True)
 
 
 def prepare_video(video, output, video_cache, review_times=None):
@@ -74,8 +91,13 @@ def prepare_video(video, output, video_cache, review_times=None):
 
 def contact_sheets(records, output):
     font = ImageFont.truetype(findfont('DejaVu Sans'), 12)
-    for start in range(0, len(records), 12):
-        batch = records[start:start + 12]
+    panels = []
+    for record in records:
+        for offset in range(0, len(record['frames']), 2):
+            panels.append({**record, 'frames': record['frames'][offset:offset + 2],
+                           'times': record['times'][offset:offset + 2]})
+    for start in range(0, len(panels), 12):
+        batch = panels[start:start + 12]
         sheet = Image.new('RGB', (1320, 6 * 218), '#000000')
         draw = ImageDraw.Draw(sheet)
         for index, record in enumerate(batch):

@@ -170,6 +170,8 @@ def fig_night_vision_timeline(labels):
                                 ("yes", "NV / thermal", GREEN),
                                 ("unclear", "Unclear", MUTED)]:
         values = groups[mode]
+        if not any(values):
+            continue
         ax.bar(weeks, values, width=5.8, align="edge", bottom=bottom,
                color=color, label=f"{title} ({sum(values)})")
         bottom = [base + value for base, value in zip(bottom, values)]

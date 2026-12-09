@@ -56,18 +56,17 @@ I plotted the same videos by their catalog dates. May accounts for **101 of the
 ## Day, night, and the camera feed
 
 I also went through the flight frames to label the lighting and imaging mode.
-**154 of the 158 videos show daylight footage.** Four monochrome clips need
-closer review to establish whether they were filmed at night, so I kept them
-under **unclear**.
+**154 of the 158 videos show daylight footage, and four show night footage** —
+97.5% day and 2.5% night.
 
-![Day/night breakdown of 158 catalog videos, with 154 showing daylight and four whose time of day is unclear.](/img/fpv-drone-strikes/day_night.png)
+![Day/night breakdown of 158 catalog videos, with 154 showing daylight and four showing night footage.](/img/fpv-drone-strikes/day_night.png)
 
-Three of those four clips show thermal-style imagery. I plotted the camera-feed
-labels by week to see where that footage appears in the collection. The remaining
-monochrome clip has an unclear imaging mode. These labels come from the visible
-footage, and I kept the reviewed timestamps alongside the figure code.
+The four night clips use night-vision or thermal-style imagery. I plotted the
+camera-feed labels by week to see where that footage appears in the collection.
+The first is dated May 23, followed by three on June 1–2. I kept the reviewed
+timestamps alongside the figure code.
 
-![Weekly catalog video counts by imaging mode, showing three thermal-style clips in the week beginning June 1 and one unclear clip in the week beginning May 18.](/img/fpv-drone-strikes/night_vision_timeline.png)
+![Weekly catalog video counts by imaging mode, showing one night-vision clip in the week beginning May 18 and three thermal-style clips in the week beginning June 1.](/img/fpv-drone-strikes/night_vision_timeline.png)
 
 ## Example — extracting FPV attack paths
 
