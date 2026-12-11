@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Explore a dense correspondence</title>
+<style>
+  * { box-sizing: border-box }
+  body { margin: 0; background: #000; color: #ededed; font: 16px/1.4 system-ui,sans-serif }
+  main { max-width: 920px; margin: auto; padding: 12px }
+  .views { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px }
+  figure { margin: 0 }
+  figcaption { margin-bottom: 5px; color: #a8b3c0 }
+  canvas { display: block; width: 100%; height: auto }
+  #source { cursor: crosshair; touch-action: pan-y }
+  label { display: flex; align-items: center; gap: 12px; margin: 18px 0 10px }
+  input { flex: 1; max-width: 340px; accent-color: #3fc1ff }
+  button { font: inherit; color: inherit; background: #131519; border: 1px solid #48515e;
+    border-radius: .4rem; padding: 5px 10px; cursor: pointer }
+  button:focus-visible, canvas:focus-visible { outline: 2px solid #ffd166; outline-offset: 2px }
+  output { display: block; margin-top: 10px; color: #ffd166; font-variant-numeric: tabular-nums }
+  @media (max-width: 500px) {
+    main { padding: 6px }
+    .views { grid-template-columns: 1fr; gap: 6px }
+    figure { max-width: 330px; width: 100%; margin: auto }
+    button { font-size: 14px }
+    label { margin-top: 10px }
+  }
+</style>
+<main>
+  <div class="views">
+    <figure><figcaption>View A · Pick a pixel</figcaption>
+      <canvas tabindex="0" id="source" width="560" height="340" aria-label="Source view of a bookshop. Move the marker with the arrow keys."></canvas></figure>
+    <figure><figcaption>View B · Same surface point</figcaption>
+      <canvas id="target" width="560" height="340" aria-label="Second view of the bookshop"></canvas></figure>
+  </div>
+  <label>Camera separation <input id="travel" type="range" min="0" max="100" value="100"></label>
+  <button data-x="288" data-y="99">Window</button>
+  <button data-x="381" data-y="244">Sign</button>
+  <button data-x="300" data-y="216">Behind the sign</button>
+  <output id="result" aria-live="polite">Loading the bookshop…</output>
+</main>
+<script type="module">
+  const source = document.querySelector('#source');
+  const target = document.querySelector('#target');
+  const travel = document.querySelector('#travel');
+  const result = document.querySelector('#result');
+  function loadImage(path) {
+    const img = new Image();
+    img.src = path;
+    return img.decode().then(() => img);
+  }
+  async function setup() {
+    const [wall, sign, scene] = await Promise.all([
+      loadImage('./wall.png'), loadImage('./sign.png'),
+      fetch('./scene.json').then(response => response.json()),
+    ]);
+    const {width, height, wallShift, signShift} = scene;
+    const mask = document.createElement('canvas');
+    mask.width = width;
+    mask.height = height;
+    const context = mask.getContext('2d');
+    context.drawImage(sign, 0, 0);
+    const pixels = context.getImageData(0, 0, width, height).data;
+    const onSign = (x, y) => x >= 0 && x < width && pixels[4 * (y * width + x) + 3] > 0;
+    let x = 288, y = 99;
+
+    function drawView(canvas, wallDx, signDx, markerX) {
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(wall, -wallDx, 0);
+      ctx.drawImage(sign, -signDx, 0);
+      if (markerX === null) return;
+      ctx.beginPath();
+      ctx.arc(markerX, y, 10, 0, 2 * Math.PI);
+      for (const [color, thickness] of [['#000', 6], ['#ffd166', 3]]) {
+        ctx.strokeStyle = color;
+        ctx.lineWidth = thickness;
+        ctx.stroke();
+      }
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(markerX-1, y-1, 3, 3);
+    }
+
+    function render() {
+      const fraction = Number(travel.value) / 100;
+      const wallDx = Math.round(fraction * wallShift);
+      const signDx = Math.round(fraction * signShift);
+      const foreground = onSign(x, y);
+      const bx = x - (foreground ? signDx : wallDx);
+      const outside = bx < 0 || bx >= width;
+      const hidden = !foreground && onSign(bx + signDx, y);
+      drawView(source, 0, 0, x);
+      drawView(target, wallDx, signDx, outside || hidden ? null : bx);
+      if (outside) result.textContent = 'Outside view B · The surface has left the image.';
+      else if (hidden) result.textContent = 'Occluded · The sign hides this wall pixel in view B.';
+      else result.textContent = (foreground ? 'Sign' : 'Wall') + ' · (' + x + ', ' + y
+        + ') → (' + bx + ', ' + y + ') · ' + (x - bx) + ' px left';
+    }
+
+    function select(nx, ny) {
+      x = Math.max(0, Math.min(width - 1, Math.round(nx)));
+      y = Math.max(0, Math.min(height - 1, Math.round(ny)));
+      render();
+    }
+    source.addEventListener('pointerdown', event => {
+      const rect = source.getBoundingClientRect();
+      select((event.clientX - rect.left) * width / rect.width,
+        (event.clientY - rect.top) * height / rect.height);
+    });
+    const delta = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+    source.addEventListener('keydown', event => {
+      if (!delta[event.key]) return;
+      event.preventDefault();
+      const [dx, dy] = delta[event.key];
+      select(x + dx, y + dy);
+    });
+    for (const button of document.querySelectorAll('button')) {
+      button.addEventListener('click', () => select(Number(button.dataset.x), Number(button.dataset.y)));
+    }
+    travel.addEventListener('input', render);
+    render();
+  }
+  setup().catch(() => { result.textContent = 'The bookshop could not load. Reload the page to try again.'; });
+</script>
+</html>
