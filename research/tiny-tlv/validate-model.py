@@ -5,6 +5,7 @@ present with the recorded size and SHA-256; each GLB is self-contained (no exter
 texture and only JPEG or PNG images; triangle counts in the manifest match the GLBs; and model-source.json records the
 same version, byte total and counts.
 """
+import gzip
 import hashlib
 import json
 import re
@@ -72,3 +73,29 @@ assert manifest['counts'] == source['counts']
 assert source['source_blend_sha256'] == manifest['source_blend_sha256']
 print(f'Model {version} verified: base {manifest["base"]["bytes"]:,} B + {len(manifest["tiles"])} tiles = '
       f'{total / 1e6:.1f} MB, {manifest["total_triangles"]:,} triangles, JPEG/PNG textures only, no orthophoto.')
+
+# ---- street-detail pack (export_detail.py)
+dv = re.search(r"const DETAIL_VERSION = '([0-9a-f]{10})'", html).group(1)
+detail = pub / 'detail' / dv
+assert [p.name for p in (pub / 'detail').iterdir() if p.is_dir()] == [dv], 'ship exactly one detail version'
+meta = json.loads((detail / 'detail.json').read_text())
+assert meta.pop('version') == dv
+assert hashlib.sha256(json.dumps(meta, sort_keys=True).encode()).hexdigest()[:10] == dv, 'detail.json changed'
+raw = {}
+for name, f in meta['files'].items():
+    data = (detail / name).read_bytes()
+    assert (len(data), hashlib.sha256(data).hexdigest()) == (f['bytes'], f['sha256']), f'{name}: changed'
+    raw[name] = gzip.decompress(data)
+assert len(raw['ground.binz']) == 2 * meta['ground']['n'] ** 2 + 2 * meta['ground']['m'] ** 2
+for lod in ('far', 'near'):
+    end = 0
+    for c in meta[lod]:                                    # chunks are packed end to end: 10 bytes a vertex, 4 an index
+        assert c['o'] == end and c['i'] % 3 == 0
+        end += (c['v'] * 10 + 3) // 4 * 4 + 4 * c['i']
+    assert end == len(raw[f'{lod}.binz']), f'{lod}: chunk table does not cover the file'
+    assert sum(c['i'] for c in meta[lod]) // 3 == meta['triangles'][lod]
+names = {re.sub('^landmark_l2_', '', n['name']) for n in base['nodes'] if 'name' in n}
+missing = [c['n'] for c in meta['far'] + meta['near'] if not c['n'].startswith('extras_') and c['n'] not in names]
+assert not missing, f'detail buildings with no block to replace in base.glb: {missing[:5]}'
+print(f'Detail {dv} verified: {len(meta["far"])} buildings, {len(meta["landmarks"])} landmarks, '
+      f'{sum(f["bytes"] for f in meta["files"].values()) / 1e6:.1f} MB.')

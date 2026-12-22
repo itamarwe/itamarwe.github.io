@@ -51,8 +51,13 @@
 
   .controls { position: fixed; right: max(16px, env(safe-area-inset-right, 0px)); bottom: calc(env(safe-area-inset-bottom, 0px) + 18px); display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
   button { font: 500 13px/1 var(--display); color: var(--paper); background: rgba(20,20,20,0.72); border: 1px solid var(--rule); border-radius: 999px; padding: 10px 16px; cursor: pointer; display: inline-flex; align-items: center; gap: 9px; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
-  button:hover { border-color: var(--muted); }
-  button:focus-visible { outline: 2px solid var(--paper); outline-offset: 2px; }
+  select { font: 500 13px/1 var(--display); color: var(--paper); background: rgba(20,20,20,0.72) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23faf8f2' stroke-width='1.5'/%3E%3C/svg%3E") no-repeat right 14px center; border: 1px solid var(--rule); border-radius: 999px; padding: 10px 32px 10px 16px; max-width: 220px; appearance: none; -webkit-appearance: none; cursor: pointer; }
+  select option { color: #141414; background: #faf8f2; }
+  #place { margin: 6px 0 0; font-size: 14px; color: var(--paper); text-shadow: 0 1px 8px rgba(0,0,0,.7); }
+  #place b { display: block; width: max-content; max-width: 100%; font-size: 20px; line-height: 1.25; }
+  h1, .sub { text-shadow: 0 1px 8px rgba(0,0,0,.6); }
+  button:hover, select:hover { border-color: var(--muted); }
+  button:focus-visible, select:focus-visible { outline: 2px solid var(--paper); outline-offset: 2px; }
   button[aria-pressed="true"] { background: var(--paper); color: var(--ink); border-color: var(--paper); }
   #anaglyph { font-size: 15px; padding: 13px 20px; }
   .glasses { display: inline-flex; gap: 3px; }
@@ -71,7 +76,9 @@
   @media (max-width: 640px) {
     .stats { grid-template-columns: repeat(3, auto); }
     .credits { display: none; }
-    footer.hud { bottom: calc(env(safe-area-inset-bottom, 0px) + 150px); }
+    .controls { left: max(16px, env(safe-area-inset-left, 0px)); flex-flow: row wrap; justify-content: flex-start; align-items: center; }
+    .controls button, .controls select, #anaglyph { font-size: 14px; padding-block: 14px; }
+    footer.hud { bottom: calc(env(safe-area-inset-bottom, 0px) + 172px); }
     .hint { display: none; }
   }
 </style>
@@ -83,6 +90,7 @@
 <header class="hud">
   <h1>Tiny Tel Aviv</h1>
   <p class="sub">Shalom Meir Tower · 470 × 470 m · streamed in 16 tiles</p>
+  <p id="place" aria-live="polite"></p>
 </header>
 
 <footer class="hud">
@@ -94,11 +102,13 @@
     <div><dt>Triangles</dt><dd id="s-tri">—</dd></div>
     <div><dt>Tiles</dt><dd id="s-tiles">—</dd></div>
   </dl>
-  <p class="credits">Footprints and streets © OpenStreetMap contributors (ODbL). Heights, trees, street furniture and canopy: Tel Aviv-Yafo municipal GIS. Tower facade textures from Wikimedia Commons photos (CC BY-SA); vehicles from Kenney (CC0) and Poly Pizza (CC BY). Window grids on ordinary blocks are flattened in this web export.</p>
+  <p class="credits">Footprints and streets © OpenStreetMap contributors (ODbL). Heights, trees, street furniture and canopy: Tel Aviv-Yafo municipal GIS. Tower facade textures from Wikimedia Commons photos (CC BY-SA); vehicles from Kenney (CC0) and Poly Pizza (CC BY).</p>
 </footer>
 
 <div class="controls">
   <span class="hint">Drag to orbit · scroll or pinch to zoom · right-drag to pan</span>
+  <select id="places" aria-label="Go to a landmark" hidden><option value="">Go to a landmark</option></select>
+  <button id="night" type="button" aria-pressed="false" hidden>Night</button>
   <button id="spin" type="button" aria-pressed="true">Auto-rotate</button>
   <button id="reset" type="button">Reset view</button>
   <button id="anaglyph" type="button" aria-pressed="false"><span class="glasses" aria-hidden="true"><i></i><i></i></span><span id="ana-label">3D glasses: off</span></button>
@@ -119,11 +129,14 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { AnaglyphEffect } from 'three/addons/effects/AnaglyphEffect.js';
+import { loadDetail } from './detail.js';
 
 // Immutable, content-addressed model version (see research/tiny-tlv/export_web.py). The folder name is a hash of
 // every file in it, so a new export is a new URL and the old one can be cached forever.
 const MODEL_VERSION = 'dee0a1e197';
 const MODEL_URL = `./model/${MODEL_VERSION}/`;
+// Street-level facades, surface shading data and landmarks (research/tiny-tlv/export_detail.py), versioned the same way.
+const DETAIL_VERSION = '7a46d72410';
 // The model is in metres; it is shown at 1:250 (1 unit = 250 m) so the anaglyph's fixed 6.4 cm eye separation is
 // ~2.5% of the viewing distance: a miniature-like stereo depth (the "tiny" in Tiny Tel Aviv).
 const SCALE = 0.004;
@@ -137,6 +150,7 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.05;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.autoUpdate = false;   // the city stands still: redraw shadows only when geometry or view range changes
 stage.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
@@ -144,11 +158,12 @@ scene.background = new THREE.Color('#141414');
 const camera = new THREE.PerspectiveCamera(30, innerWidth / innerHeight, 0.02, 80);
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true; controls.dampingFactor = 0.08;
-controls.maxPolarAngle = Math.PI * 0.47; controls.minDistance = 0.12; controls.maxDistance = 12;
+controls.maxPolarAngle = Math.PI * 0.47; controls.minDistance = 0.05; controls.zoomToCursor = true; controls.maxDistance = 12;
 controls.autoRotate = !matchMedia('(prefers-reduced-motion: reduce)').matches;
 controls.autoRotateSpeed = 0.5;
 
-scene.add(new THREE.HemisphereLight('#eef3ff', '#5d564c', 1.4));
+const hemi = new THREE.HemisphereLight('#eef3ff', '#5d564c', 1.4);
+scene.add(hemi);
 const sun = new THREE.DirectionalLight('#fff3e2', 2.6);
 sun.position.set(-1.2, 2.4, 1.6); sun.castShadow = true;
 sun.shadow.mapSize.set(4096, 4096); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.01;
@@ -171,7 +186,9 @@ function fitHome() {
   if (homeDistance) camera.position.sub(controls.target).multiplyScalar(distance / homeDistance).add(controls.target);
   homeDistance = distance;
 }
-function goHome() { camera.position.copy(home.pos); controls.target.copy(home.target); controls.update(); }
+let detail = null, dirty = 10, flight = null;
+const wake = (n = 10) => { dirty = Math.max(dirty, n); };
+function goHome() { flight = null; wake(); camera.position.copy(home.pos); controls.target.copy(home.target); controls.update(); }
 
 const draco = new DRACOLoader();
 draco.setDecoderPath('./draco/');
@@ -218,7 +235,7 @@ const root = new THREE.Group();
 root.scale.setScalar(SCALE);
 scene.add(root);
 const stats = { tris: 0, tiles: 0, bytes: 0 };
-let manifest, tiles = [], coarseTrees = new Map();
+let base = null, manifest, tiles = [], coarseTrees = new Map();
 const streamEl = $('stream'), streamBar = $('stream-bar'), streamText = $('stream-text');
 const onError = (err) => {
   document.querySelector('#loader div').textContent = 'The model could not load. Reload the page to try again.';
@@ -233,7 +250,7 @@ async function loadBase() {
   const gltf = await parseGltf(buf);
   stats.tris += prepare(gltf.scene); stats.bytes += buf.byteLength;
   gltf.scene.traverse((o) => { if (o.name.startsWith('coarse_trees_')) coarseTrees.set(o.name.slice(13), o); });
-  root.add(gltf.scene);
+  root.add(gltf.scene); base = gltf.scene;
   // centre on the model's footprint; keep the ground at y = 0
   const box = new THREE.Box3().setFromObject(root);
   const c = box.getCenter(new THREE.Vector3());
@@ -241,7 +258,7 @@ async function loadBase() {
   modelRadius = box.getSize(new THREE.Vector3()).length() / 2;
   const half = Math.max(box.max.x - box.min.x, box.max.z - box.min.z) / 2 + 0.1;
   Object.assign(sun.shadow.camera, { left: -half, right: half, top: half, bottom: -half, near: 0.05, far: 8 });
-  sun.shadow.camera.updateProjectionMatrix();
+  sun.shadow.camera.updateProjectionMatrix(); renderer.shadowMap.needsUpdate = true; wake();
   home.target.set(0, 0.1, 0);
   fitHome(); goHome();
   const k = manifest.counts || {};
@@ -254,7 +271,41 @@ async function loadBase() {
   tiles = manifest.tiles.map((d) => ({ ...d, key: `${d.i}_${d.j}`, state: 'queued',
     centre: new THREE.Vector3(d.center[0], 0, -d.center[1]), radius: t * Math.SQRT1_2 }));
   updateStreamUi();
+  startDetail();
   pump();
+}
+
+// ----- street detail: full facades, surfaces, night and landmarks laid over the tiled model (detail.js) --------------
+let settled = false;             // the pack is in place, or it failed and the tiled model stands alone
+async function startDetail() {
+  try {
+    const d = await loadDetail({ url: `./detail/${DETAIL_VERSION}/`, renderer, scene, root, camera, controls, sun, hemi, scale: SCALE,
+      onChange: (shadows) => { if (shadows) detail?.refreshShadows(); countStats(); wake(); } });
+    d.landmarkBoxes(base); d.adopt(base);
+    for (const t of tiles) if (t.group) d.adopt(t.group);
+    detail = d; d.refreshShadows();
+    const sel = $('places');
+    for (const l of d.meta.landmarks) sel.append(Object.assign(document.createElement('option'), { value: l.id, textContent: l.n.replace(/ \(.*?\)/g, '') }));
+    sel.hidden = false; $('night').hidden = false;
+    visit(location.hash.slice(1), true);
+  } catch (err) { console.error('street detail', err); }
+  settled = true; countStats(); updateStreamUi(); wake();
+}
+function visit(id, jump) {
+  const l = detail?.meta.landmarks.find((x) => x.id === id);
+  $('places').value = l ? id : '';
+  $('place').replaceChildren(...(l ? [Object.assign(document.createElement('b'), { textContent: l.he, lang: 'he', dir: 'rtl' }), `${l.n} · ${Math.round(l.h)} m`] : []));
+  if (!l) return;
+  const v = detail.view(l);
+  controls.autoRotate = false; $('spin').setAttribute('aria-pressed', 'false');
+  if (jump || matchMedia('(prefers-reduced-motion: reduce)').matches) { camera.position.copy(v.position); controls.target.copy(v.target); controls.update(); }
+  else flight = { t: 0, p0: camera.position.clone(), p1: v.position, t0: controls.target.clone(), t1: v.target };
+  wake();
+}
+function countStats() {
+  let n = 0;
+  const walk = (o) => { if (!o.visible) return; if (o.isMesh) { const g = o.geometry, k = (g.index ? g.index.count : g.attributes.position.count) / 3; n += o.isInstancedMesh ? k * o.count : k; } o.children.forEach(walk); };
+  walk(root); stats.tris = n; $('s-tri').textContent = fmt(n);
 }
 
 const camLocal = new THREE.Vector3(), tgtLocal = new THREE.Vector3();
@@ -281,31 +332,25 @@ async function loadTile(tile) {
     const gltf = await parseGltf(buf);
     tile.group = gltf.scene; tile.group.name = 'tile_' + tile.key;
     stats.tris += prepare(gltf.scene); stats.bytes += buf.byteLength; stats.tiles++;
-    root.add(gltf.scene);
+    root.add(gltf.scene); detail?.adopt(gltf.scene); detail?.refreshShadows(); renderer.shadowMap.needsUpdate = true; wake();
     const coarse = coarseTrees.get(tile.key);
-    if (coarse) { coarse.visible = false; stats.tris -= countTris(coarse); }
+    if (coarse) { coarse.visible = false; }
     tile.state = 'ready';
   } catch (err) {
     console.error('tile', tile.key, err);
     tile.state = tile.retries ? 'failed' : 'queued'; tile.retries = (tile.retries || 0) + 1;
   } finally {
-    inFlight--; updateStreamUi(); pump();
+    inFlight--; countStats(); updateStreamUi(); pump();
   }
 }
-function countTris(o) {
-  let n = 0;
-  o.traverse((m) => { if (m.isMesh) { const g = m.geometry; const k = (g.index ? g.index.count : g.attributes.position.count) / 3; n += m.isInstancedMesh ? k * m.count : k; } });
-  return n;
-}
 function updateStreamUi() {
-  $('s-tri').textContent = fmt(stats.tris);
   $('s-tiles').textContent = `${stats.tiles}/${tiles.length}`;
   const done = stats.tiles === tiles.length;
   streamEl.hidden = done;
   if (!done) {
     streamBar.style.width = (100 * stats.tiles / tiles.length) + '%';
     streamText.textContent = `Streaming detail · ${stats.tiles}/${tiles.length} tiles · ${(stats.bytes / 1e6).toFixed(1)} MB`;
-  } else {
+  } else if (settled) {
     document.documentElement.dataset.model = 'complete';
   }
 }
@@ -315,14 +360,15 @@ function updateStreamUi() {
 let slowFrames = 0, detailRange = Infinity, lastT = performance.now(), lastSort = 0;
 function governDetail(now) {
   const dt = now - lastT; lastT = now;
+  if (dt > 400) return;                         // coming back from an idle spell, not a slow frame
   if (dt > 45) slowFrames++; else slowFrames = Math.max(0, slowFrames - 1);
-  if (slowFrames > 40 && detailRange === Infinity) { detailRange = modelRadius * 0.9; slowFrames = 0; }
+  if (slowFrames > 40 && detailRange === Infinity) { detailRange = modelRadius * 0.9; slowFrames = 0; renderer.setPixelRatio(Math.min(devicePixelRatio, 1.25)); }
   if (detailRange === Infinity) return;
   root.worldToLocal(camLocal.copy(camera.position));
   for (const t of tiles) {
     if (t.state !== 'ready') continue;
     const near = t.centre.distanceTo(camLocal) * SCALE < detailRange;
-    t.group.visible = near;
+    if (t.group.visible !== near) { t.group.visible = near; detail?.refreshShadows(); renderer.shadowMap.needsUpdate = true; }
     const coarse = coarseTrees.get(t.key);
     if (coarse) coarse.visible = !near;
   }
@@ -332,17 +378,23 @@ loadBase().catch(onError);
 
 const btnA = $('anaglyph'), lblA = $('ana-label');
 btnA.addEventListener('click', () => {
-  useAnaglyph = !useAnaglyph;
+  useAnaglyph = !useAnaglyph; wake();
   btnA.setAttribute('aria-pressed', String(useAnaglyph));
   lblA.textContent = useAnaglyph ? '3D glasses: on' : '3D glasses: off';
 });
 const btnS = $('spin');
 btnS.setAttribute('aria-pressed', String(controls.autoRotate));
 btnS.addEventListener('click', () => {
-  controls.autoRotate = !controls.autoRotate;
+  controls.autoRotate = !controls.autoRotate; wake();
   btnS.setAttribute('aria-pressed', String(controls.autoRotate));
 });
-$('reset').addEventListener('click', goHome);
+$('reset').addEventListener('click', () => { visit(''); history.replaceState(null, '', location.pathname); goHome(); });
+$('places').addEventListener('change', (e) => { const id = e.target.value; if (!id) return; history.replaceState(null, '', '#' + id); visit(id); });
+addEventListener('hashchange', () => visit(location.hash.slice(1)));
+let night = false;
+$('night').addEventListener('click', () => { night = !night; $('night').setAttribute('aria-pressed', String(night)); detail.night(night); });
+controls.addEventListener('start', () => { flight = null; wake(); });
+controls.addEventListener('change', () => wake(3));
 renderer.domElement.addEventListener('pointerdown', () => {
   if (controls.autoRotate) { controls.autoRotate = false; btnS.setAttribute('aria-pressed', 'false'); }
 });
@@ -350,18 +402,34 @@ renderer.domElement.addEventListener('pointerdown', () => {
 addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
   fitHome();
-  renderer.setSize(innerWidth, innerHeight); anaglyph.setSize(innerWidth, innerHeight);
+  renderer.setSize(innerWidth, innerHeight); anaglyph.setSize(innerWidth, innerHeight); wake();
 });
 
 renderer.setAnimationLoop(() => {
+  if (flight) {
+    flight.t = Math.min(1, flight.t + 1 / 100); const e = flight.t * flight.t * (3 - 2 * flight.t);
+    camera.position.lerpVectors(flight.p0, flight.p1, e); camera.position.y += Math.sin(Math.PI * e) * Math.min(0.25, flight.p0.distanceTo(flight.p1) * 0.15);
+    controls.target.lerpVectors(flight.t0, flight.t1, e); wake();
+    if (flight.t === 1) flight = null;
+  }
   controls.update();
   const now = performance.now();
   if (now - lastSort > 400) { lastSort = now; pump(); }   // re-prioritise queued tiles as the view moves
+  if (dirty <= 0 && !controls.autoRotate) return;          // nothing moved: leave the last frame up, save the battery
+  dirty--;
   governDetail(now);
+  detail?.update();
+  const d = camera.position.distanceTo(controls.target);
+  camera.near = Math.min(0.02, d * 0.02);
   if (useAnaglyph) {
-    camera.focus = camera.position.distanceTo(controls.target);  // zero parallax at the orbit target
+    // Scale the eyes with the viewing distance, so stereo stays comfortable from the whole square down to one balcony.
+    const k = Math.min(1, d / 2.5), far = camera.far;
+    camera.scale.setScalar(k); camera.near /= k; camera.far /= k; camera.focus = d / k;   // zero parallax at the orbit target
+    camera.updateProjectionMatrix(); camera.updateMatrixWorld(true);
     anaglyph.render(scene, camera);
+    camera.scale.setScalar(1); camera.far = far;
   } else {
+    camera.updateProjectionMatrix();
     renderer.render(scene, camera);
   }
 });
