@@ -70,6 +70,13 @@ const nextConfig: NextConfig = {
           { key: "Cache-Control", value: "public, max-age=31536000, immutable" },
         ],
       },
+      // Same scheme for the street-detail pack (research/tiny-tlv/export_detail.py).
+      {
+        source: "/tiny-tlv/detail/:version/:path*",
+        headers: [
+          { key: "Cache-Control", value: "public, max-age=31536000, immutable" },
+        ],
+      },
     ];
   },
 

@@ -53,6 +53,37 @@ kits, and the sign faces. The internal orthophoto roof texture is replaced with 
 plain roof tone. This is the actual web model, not a screenshot of the richer
 Blender render.
 
+## Street detail: facades, surfaces, night and landmarks
+
+The tiled glTF model stays as it is. `public/tiny-tlv/detail.js` lays a second, content-addressed pack over it,
+`public/tiny-tlv/detail/<version>/` (about 4.5 MB, made by `export_detail.py`):
+
+- `far.binz` (1.1 MB) replaces the 241 ordinary buildings, most of them blank blocks in `base.glb`, with facade-kit
+  buildings whose windows are flat panes. It is matched by OSM way id and loads right after the base.
+- `near.binz` (3.0 MB) is fetched on the first zoom-in: the same buildings with recessed, framed windows, sills and
+  shutters, shown within 230 m of the camera (130 m on touch devices).
+- `ground.binz` (0.4 MB) holds a distance field for contact shading, the light of the municipal street lamps, and the terrain.
+
+The tiles' generic balconies and the replaced buildings' parapets are hidden, because the new facades bring their own.
+One shader patch gives every glTF material a surface by its name (asphalt, paving, plaster, glass that reflects the
+sky, foliage), so the procedural texture that glTF drops comes back. It also draws the night view. The Hebrew names,
+heights and camera sides of the 21 landmarks come from the source project's `params/landmarks`; `#<landmark-id>`
+in the URL opens the page on one, for example `/tiny-tlv/#leumi-bank-tower`.
+
+If the pack fails to load, the tiled model still works without it. The viewer renders only while something moves, and
+redraws the shadow map only when geometry or range changes.
+
+To rebuild it, run `tools/build_model.sh` in the tiny-tel-aviv repository, then, from this repository:
+
+```sh
+TTLV_REPO=../tiny-tel-aviv python3 ../tiny-tel-aviv/tools/bpy_run.py research/tiny-tlv/export_detail.py -- \
+  $TTLV_DATA/out/web/tiny_tel_aviv_pilot_day.blend $TTLV_DATA/out/webfar/tiny_tel_aviv_pilot_day.blend \
+  $TTLV_DATA/work/scene
+python3 research/tiny-tlv/validate-model.py
+```
+
+Set the printed `TTLV_DETAIL_VERSION` as `DETAIL_VERSION` in `public/tiny-tlv/index.html`.
+
 ## Model export
 
 From the repository root, with Blender installed:
